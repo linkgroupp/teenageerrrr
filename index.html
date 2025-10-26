@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Teenageerr</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" />
+  <!-- Firebase SDK — только Firestore (без Auth) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --card: #252525;
+      --text: #f5f5f5;
+      --text-secondary: #b0b0b0;
+      --accent: #bb86fc;
+      --accent-light: #d7b8ff;
+      --border: #333;
+      --radius: 16px;
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding-bottom: 2rem;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem 1.5rem 1.2rem;
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      background: linear-gradient(to right, #e0b0ff, var(--accent-light));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    nav {
+      display: flex;
+      justify-content: center;
+      gap: 0.6rem;
+      padding: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      background: var(--card);
+      color: var(--text);
+      border: none;
+      padding: 0.6rem 0.9rem;
+      border-radius: 50px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .nav-btn:hover, .nav-btn.active { background: var(--accent); color: #000; }
+
+    .category { display: none; padding: 1.5rem 1.2rem; }
+    .category.active { display: block; animation: fadeIn 0.4s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .post, .form-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 1.3rem;
+      margin-bottom: 1.3rem;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .post-author {
+      font-weight: 600;
+      color: var(--accent-light);
+    }
+
+    .post-title {
+      font-size: 1.35rem;
+      margin-bottom: 8px;
+      color: white;
+    }
+
+    .post-content {
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .nsfw-warning {
+      background: #ff4d4d20;
+      border: 1px solid #ff4d4d60;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      margin: 12px 0;
+      cursor: pointer;
+      font-weight: 600;
+      color: #ff8a8a;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    input, textarea, label {
+      width: 100%;
+      padding: 0.8rem;
+      margin-bottom: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    input[type="checkbox"] {
+      width: auto;
+      margin-right: 8px;
+    }
+
+    .categories-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .category-checkbox {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      padding: 0.6rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .comments-section {
+      margin-top: 1.2rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .comment {
+      background: var(--surface);
+      padding: 0.8rem;
+      border-radius: 10px;
+      margin-bottom: 0.8rem;
+      font-size: 0.95rem;
+    }
+
+    .comment-author {
+      font-weight: 600;
+      color: var(--accent-light);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem 1rem 1rem;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 768px) {
+      header h1 { font-size: 2rem; }
+      .post, .form-card { padding: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Teenageerr</h1>
+    <p>Твоё творчество — твой голос</p>
+  </header>
+
+  <nav>
+    <button class="nav-btn active" data-category="form">➕ Новый пост</button>
+    <button class="nav-btn" data-category="games">🎮 Игры</button>
+    <button class="nav-btn" data-category="books">📚 Книги</button>
+    <button class="nav-btn" data-category="comics">🖍️ Комиксы</button>
+    <button class="nav-btn" data-category="collab">🤝 Коллабы</button>
+    <button class="nav-btn" data-category="discussions">💬 Обсуждения</button>
+  </nav>
+
+  <main>
+    <section id="form" class="category active">
+      <div class="form-card">
+        <h2>Опубликовать пост</h2>
+        <input type="text" id="authorName" placeholder="Твоё имя или ник" required />
+        <input type="text" id="title" placeholder="Название" required />
+        <textarea id="content" placeholder="Текст поста..." rows="4" required></textarea>
+
+        <h4>Выбери категории (можно несколько):</h4>
+        <div class="categories-group">
+          <label class="category-checkbox">
+            <input type="checkbox" value="games" /> 🎮 Игры
+          </label>
+          <label class="category-checkbox">
+            <input type="checkbox" value="books" /> 📚 Книги
+          </label>
+          <label class="category-checkbox">
+            <input type="checkbox" value="comics" /> 🖍️ Комиксы
+          </label>
+          <label class="category-checkbox">
+            <input type="checkbox" value="collab" /> 🤝 Коллабы
+          </label>
+          <label class="category-checkbox">
+            <input type="checkbox" value="discussions" /> 💬 Обсуждения
+          </label>
+        </div>
+
+        <label for="nsfw">
+          <input type="checkbox" id="nsfw" />
+          Этот пост содержит контент 18+
+        </label>
+        <button class="btn" id="submitPost">Опубликовать</button>
+      </div>
+    </section>
+
+    <section id="games" class="category"><h2>🎮 Игры</h2><div id="gamesList"></div></section>
+    <section id="books" class="category"><h2>📚 Книги</h2><div id="booksList"></div></section>
+    <section id="comics" class="category"><h2>🖍️ Комиксы</h2><div id="comicsList"></div></section>
+    <section id="collab" class="category"><h2>🤝 Коллаборации</h2><div id="collabList"></div></section>
+    <section id="discussions" class="category"><h2>💬 Обсуждения</h2><div id="discussionsList"></div></section>
+  </main>
+
+  <footer>
+    <p>© 2025 Teenageerr — создано подростками</p>
+  </footer>
+
+  <script>
+    // 🔥 ТВОЙ FIREBASE CONFIG — НЕ МЕНЯЙ!
+    const firebaseConfig = {
+      apiKey: "AIzaSyDihrA8V1G3BPXvfRt31hN0PkrwZwmuLsE",
+      authDomain: "teenageer-d3f92.firebaseapp.com",
+      projectId: "teenageer-d3f92",
+      storageBucket: "teenageer-d3f92.firebasestorage.app",
+      messagingSenderId: "621778986429",
+      appId: "1:621778986429:web:2458cc777f40ba39265ed4",
+      measurementId: "G-EKCKKM9HND"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const submitBtn = document.getElementById('submitPost');
+
+    submitBtn.addEventListener('click', async () => {
+      const author = document.getElementById('authorName').value.trim();
+      const title = document.getElementById('title').value.trim();
+      const content = document.getElementById('content').value.trim();
+      const isNSFW = document.getElementById('nsfw').checked;
+      const checkboxes = document.querySelectorAll('.categories-group input[type="checkbox"]:checked');
+      const categories = Array.from(checkboxes).map(cb => cb.value);
+
+      if (!author || !title || !content) return alert('Заполни все поля!');
+      if (categories.length === 0) return alert('Выбери хотя бы одну категорию!');
+
+      try {
+        await db.collection('posts').add({
+          author,
+          title,
+          content,
+          categories,
+          nsfw: isNSFW,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        // Очистка формы
+        document.getElementById('authorName').value = '';
+        document.getElementById('title').value = '';
+        document.getElementById('content').value = '';
+        document.getElementById('nsfw').checked = false;
+        document.querySelectorAll('.categories-group input[type="checkbox"]').forEach(cb => cb.checked = false);
+        alert('Пост опубликован! 🎉');
+        loadPosts();
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    });
+
+    window.toggleNSFW = (postId) => {
+      const contentEl = document.getElementById(`content-${postId}`);
+      const warningEl = document.getElementById(`warning-${postId}`);
+      if (contentEl.style.display === 'none') {
+        contentEl.style.display = 'block';
+        warningEl.textContent = '⚠️ Контент 18+ (скрыт)';
+      } else {
+        contentEl.style.display = 'none';
+        warningEl.textContent = '⚠️ Контент 18+ — нажми, чтобы показать';
+      }
+    };
+
+    async function loadPosts() {
+      const lists = { games: [], books: [], comics: [], collab: [], discussions: [] };
+      try {
+        const snapshot = await db.collection('posts').orderBy('createdAt', 'desc').get();
+        snapshot.forEach(doc => {
+          const post = { id: doc.id, ...doc.data() };
+          post.categories.forEach(cat => {
+            if (lists[cat]) lists[cat].push(post);
+          });
+        });
+
+        for (const cat in lists) {
+          const container = document.getElementById(`${cat}List`);
+          container.innerHTML = '';
+          lists[cat].forEach(post => {
+            let nsfwBlock = '';
+            if (post.nsfw) {
+              nsfwBlock = `
+                <div class="nsfw-warning" id="warning-${post.id}" onclick="toggleNSFW('${post.id}')">
+                  ⚠️ Контент 18+ — нажми, чтобы показать
+                </div>
+                <div id="content-${post.id}" style="display:none;">
+                  <div class="post-content">${post.content}</div>
+                  <div class="comments-section">
+                    <h4>Комментарии</h4>
+                    <div id="comments-${post.id}">Загрузка...</div>
+                    <input type="text" id="comment-author-${post.id}" placeholder="Твоё имя" />
+                    <textarea id="comment-input-${post.id}" placeholder="Напиши комментарий..." rows="2"></textarea>
+                    <button class="btn" onclick="addComment('${post.id}')">Отправить</button>
+                  </div>
+                </div>
+              `;
+            } else {
+              nsfwBlock = `
+                <div class="post-content">${post.content}</div>
+                <div class="comments-section">
+                  <h4>Комментарии</h4>
+                  <div id="comments-${post.id}">Загрузка...</div>
+                  <input type="text" id="comment-author-${post.id}" placeholder="Твоё имя" />
+                  <textarea id="comment-input-${post.id}" placeholder="Напиши комментарий..." rows="2"></textarea>
+                  <button class="btn" onclick="addComment('${post.id}')">Отправить</button>
+                </div>
+              `;
+            }
+
+            const el = document.createElement('div');
+            el.className = 'post';
+            el.innerHTML = `
+              <div class="post-header">
+                <div class="post-author">${post.author}</div>
+              </div>
+              <div class="post-title">${post.title}</div>
+              ${nsfwBlock}
+            `;
+            container.appendChild(el);
+            loadComments(post.id);
+          });
+        }
+      } catch (err) {
+        console.error('Ошибка загрузки постов:', err);
+      }
+    }
+
+    async function loadComments(postId) {
+      try {
+        const commentsRef = db.collection('posts').doc(postId).collection('comments').orderBy('createdAt', 'desc');
+        const snapshot = await commentsRef.get();
+        const commentsContainer = document.getElementById(`comments-${postId}`);
+        if (!commentsContainer) return;
+
+        let html = '';
+        snapshot.forEach(doc => {
+          const comment = doc.data();
+          html += `<div class="comment"><strong class="comment-author">${comment.author}:</strong> ${comment.text}</div>`;
+        });
+
+        commentsContainer.innerHTML = html || '<em>Комментариев пока нет.</em>';
+      } catch (err) {
+        console.error('Ошибка загрузки комментариев:', err);
+      }
+    }
+
+    window.addComment = async (postId) => {
+      const authorInput = document.getElementById(`comment-author-${postId}`);
+      const input = document.getElementById(`comment-input-${postId}`);
+      const author = authorInput.value.trim();
+      const text = input.value.trim();
+      if (!author || !text) return alert('Укажи имя и текст комментария!');
+
+      try {
+        await db.collection('posts').doc(postId).collection('comments').add({
+          author,
+          text,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        authorInput.value = '';
+        input.value = '';
+        loadComments(postId);
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    };
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.category').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        const cat = btn.getAttribute('data-category');
+        document.getElementById(cat).classList.add('active');
+      });
+    });
+
+    // Загружаем посты при старте
+    loadPosts();
+  </script>
+</body>
+</html>
